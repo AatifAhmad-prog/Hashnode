@@ -1,3 +1,4 @@
+import { sanitizeHtml } from "../../utils/sanitizeHtml";
 import {
   forwardRef,
   useEffect,
@@ -41,7 +42,7 @@ const RichTextEditor = forwardRef(function RichTextEditor(
     if (!editorRef.current) return;
 
     if (editorRef.current.innerHTML !== value) {
-      editorRef.current.innerHTML = value || "";
+      editorRef.current.innerHTML = sanitizeHtml(value || "");
     }
 
     lastHtmlRef.current = value || "";
@@ -60,7 +61,7 @@ const RichTextEditor = forwardRef(function RichTextEditor(
       value !== lastHtmlRef.current &&
       value !== editorRef.current.innerHTML
     ) {
-      editorRef.current.innerHTML = value || "";
+      editorRef.current.innerHTML = sanitizeHtml(value || "");
       lastHtmlRef.current = value || "";
     }
   }, [value]);
@@ -74,7 +75,7 @@ const RichTextEditor = forwardRef(function RichTextEditor(
   const emitChange = () => {
     if (!editorRef.current) return;
 
-    const html = editorRef.current.innerHTML;
+    const html = sanitizeHtml(editorRef.current.innerHTML);
 
     lastHtmlRef.current = html;
 
@@ -265,7 +266,7 @@ const RichTextEditor = forwardRef(function RichTextEditor(
     document.execCommand(
       "insertHTML",
       false,
-      imageHtml
+      sanitizeHtml(imageHtml)
     );
 
     emitChange();

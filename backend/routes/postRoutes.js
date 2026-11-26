@@ -47,6 +47,9 @@ router.put("/:identifier", authMiddleware, updatePost);
 router.delete("/:identifier", authMiddleware, deletePost);
 
 // Get a post by MongoDB ID or slug
-router.get("/:identifier", getPostByIdentifier);
+router.get("/:identifier", (req, res, next) => {
+  if (req.headers.authorization) return authMiddleware(req, res, next);
+  next();
+}, getPostByIdentifier);
 
 module.exports = router;

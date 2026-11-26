@@ -14,9 +14,9 @@ const hashResetToken = (token) =>
 
 const register = async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password } = req.body || {};
 
-    if (!name || !email || !password) {
+    if (typeof name !== "string" || !name.trim() || typeof email !== "string" || !email.trim() || typeof password !== "string" || !password) {
       return res.status(400).json({
         message: "Name, email and password are required.",
       });
@@ -66,6 +66,7 @@ const register = async (req, res) => {
       },
     });
   } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ message: "An account with this email already exists." });
     console.error("Registration error:", error);
 
     return res.status(500).json({
@@ -80,9 +81,9 @@ const register = async (req, res) => {
 
 const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
-    if (!email || !password) {
+    if (typeof email !== "string" || !email.trim() || typeof password !== "string" || !password) {
       return res.status(400).json({
         message: "Email and password are required.",
       });
@@ -92,9 +93,9 @@ const login = async (req, res) => {
 
     const user = await User.findOne({
       email: normalizedEmail,
-    });
+    }).select("+password");
 
-    if (!user) {
+    if (!user || typeof user.password !== "string" || !user.password) {
       return res.status(401).json({
         message: "Invalid email or password.",
       });
@@ -169,6 +170,9 @@ const getMe = async (req, res) => {
 
 const requestPasswordReset = async (req, res) => {
   try {
+    if (!process.env.PASSWORD_RESET_WEBHOOK_URL || !process.env.PASSWORD_RESET_WEBHOOK_SECRET) {
+      return res.status(503).json({ message: "Password reset email delivery is not configured. Contact the administrator." });
+    }
     const normalizedEmail = String(req.body?.email || "")
       .toLowerCase()
       .trim();
@@ -187,7 +191,14 @@ const requestPasswordReset = async (req, res) => {
       const token = crypto.randomBytes(32).toString("hex");
       user.resetPasswordTokenHash = hashResetToken(token);
       user.resetPasswordExpiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MS);
-      await user.save();
+      await User.updateOne({ _id: user._id }, { $set: { resetPasswordTokenHash: user.resetPasswordTokenHash, resetPasswordExpiresAt: user.resetPasswordExpiresAt } });
+      try {
+      const response = await fetch(process.env.PASSWORD_RESET_WEBHOOK_URL, {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.PASSWORD_RESET_WEBHOOK_SECRET}` },
+        body: JSON.stringify({ email: normalizedEmail, token }), signal: AbortSignal.timeout(10000),
+      });
+      if (!response.ok) console.error("Password reset delivery failed:", response.status);
+      } catch { console.error("Password reset delivery failed."); }
     }
 
     // Keep this response identical for known and unknown addresses.
@@ -235,10 +246,8 @@ const resetPassword = async (req, res) => {
       });
     }
 
-    user.password = await bcrypt.hash(password, 10);
-    user.resetPasswordTokenHash = undefined;
-    user.resetPasswordExpiresAt = undefined;
-    await user.save();
+    const result = await User.updateOne({ _id: user._id, resetPasswordTokenHash: hashResetToken(token), resetPasswordExpiresAt: { $gt: new Date() } }, { $set: { password: await bcrypt.hash(password, 10) }, $unset: { resetPasswordTokenHash: 1, resetPasswordExpiresAt: 1 } });
+    if (!result.modifiedCount) return res.status(400).json({ message: "Reset token is invalid or expired." });
 
     return res.status(200).json({
       message: "Password reset successfully.",

@@ -12,6 +12,17 @@ export default function Login() {
   const [forgotOpen, setForgotOpen] = useState(false);
   const [forgotMessage, setForgotMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resetToken, setResetToken] = useState(() => new URLSearchParams(location.search).get("token") || "");
+  const [newPassword, setNewPassword] = useState("");
+  const completeReset = async () => {
+    setError(""); setForgotMessage("");
+    try {
+      await api.post("/auth/reset-password", { token: resetToken, password: newPassword });
+      setResetToken(""); setNewPassword("");
+      navigate("/login", { replace: true });
+      setForgotMessage("Password reset successfully. Sign in with your new password.");
+    } catch (err) { setError(err.response?.data?.message || "Could not reset password."); }
+  };
 
   const requestReset = async () => {
     setError("");
@@ -50,9 +61,12 @@ export default function Login() {
         <button type="button" className="auth-forgot" onClick={() => setForgotOpen((open) => !open)}>
           Forgot password?
         </button>
-        {forgotOpen && <div className="forgot-panel">
+        {(forgotOpen || resetToken) && <div className="forgot-panel">
           <p>Enter your email and we’ll send reset instructions if an account exists.</p>
           <button type="button" className="button button-ghost button-small" onClick={requestReset}>Send reset instructions</button>
+          <label className="field"><span>Reset token</span><input value={resetToken} onChange={(e) => setResetToken(e.target.value)} /></label>
+          <label className="field"><span>New password</span><input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} /></label>
+          <button type="button" className="button button-ghost button-small" onClick={completeReset}>Reset password</button>
         </div>}
         {forgotMessage && <div className="form-success">{forgotMessage}</div>}
         {error && <div className="form-error">{error}</div>}

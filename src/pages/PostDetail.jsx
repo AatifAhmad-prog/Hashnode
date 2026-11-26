@@ -1,3 +1,4 @@
+import { sanitizeHtml } from "../utils/sanitizeHtml";
 import { useEffect, useState } from "react";
 import {
   Link,
@@ -205,7 +206,7 @@ export default function PostDetail() {
             className="rich-editor-surface"
             dangerouslySetInnerHTML={{
               __html:
-                post.content || "",
+                sanitizeHtml(post.content || ""),
             }}
           />
         </div>

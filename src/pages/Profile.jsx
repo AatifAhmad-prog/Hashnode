@@ -10,13 +10,16 @@ export default function Profile() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    setLoading(true);
     api.get(`/users/${id}`)
       .then(({ data }) => setProfile(data.user || data))
-      .catch(() => setProfile({ name: "Developer", bio: "Building, learning, and sharing with the community.", posts: [] }))
+      .catch(() => setProfile(null))
       .finally(() => setLoading(false));
   }, [id]);
 
   if (loading) return <div className="center-page"><LoadingSpinner /></div>;
+
+  if (!profile) return <div className="center-page">Profile not found.</div>;
 
   return (
     <section className="content-section narrow-section">

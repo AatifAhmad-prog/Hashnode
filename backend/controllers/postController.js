@@ -82,7 +82,7 @@ const normalizeReferences = (references) => {
 const populatePost = (query) => {
   return query.populate(
     "author",
-    "name email avatarUrl bio"
+    "name avatarUrl bio"
   );
 };
 
@@ -198,7 +198,7 @@ const createPost = async (req, res) => {
       status,
     } = req.body;
 
-    if (!title || !title.trim()) {
+    if (typeof title !== "string" || !title.trim() || title.trim().length > 200) {
       return res.status(400).json({
         message: "Post title is required.",
       });
@@ -316,7 +316,7 @@ const getMyPosts = async (req, res) => {
       author: req.userId,
     })
       .sort({ updatedAt: -1 })
-      .populate("author", "name email avatarUrl bio");
+      .populate("author", "name avatarUrl bio");
 
     return res.status(200).json({
       posts,
@@ -354,7 +354,7 @@ const updatePost = async (req, res) => {
       });
     }
 
-    if (post.author.toString() !== req.userId.toString()) {
+    if (String(post.author) !== String(req.userId)) {
       return res.status(403).json({
         message: "You are not allowed to edit this post.",
       });
@@ -373,7 +373,7 @@ const updatePost = async (req, res) => {
     } = req.body;
 
     if (title !== undefined) {
-      if (!String(title).trim()) {
+      if (typeof title !== "string" || !title.trim() || title.trim().length > 200) {
         return res.status(400).json({
           message: "Post title cannot be empty.",
         });
@@ -463,7 +463,7 @@ const deletePost = async (req, res) => {
       });
     }
 
-    if (post.author.toString() !== req.userId.toString()) {
+    if (String(post.author) !== String(req.userId)) {
       return res.status(403).json({
         message: "You are not allowed to delete this post.",
       });
